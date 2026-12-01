@@ -1,8 +1,8 @@
 {
   "name": "weather-radar-card",
-  "version": "4.0.0",
+  "version": "4.1.0-beta1",
   "type": "module",
-  "description": "A rain radar card using data from RainViewer",
+  "description": "Animated weather radar for Home Assistant: RainViewer, NOAA and DWD radar, with wind, lightning, earthquake, NWS alert and wildfire overlays.",
   "keywords": [
     "home-assistant",
     "homeassistant",
@@ -28,7 +28,7 @@
     "leaflet": "^1.9.4",
     "leaflet.markercluster": "^1.5.3",
     "lit": "^3.3.3",
-    "maplibre-gl": "5.24.0"
+    "maplibre-gl": "5.24.1"
   },
   "devDependencies": {
     "@babel/core": "^7.29.7",
@@ -42,9 +42,9 @@
     "@stryker-mutator/core": "^10.0.0",
     "@stryker-mutator/typescript-checker": "^10.0.0",
     "@stryker-mutator/vitest-runner": "^10.0.0",
-    "@vitest/coverage-v8": "^4.1.11",
+    "@vitest/coverage-v8": "^4.1.12",
     "eslint": "^10.6.0",
-    "happy-dom": "^20.10.6",
+    "happy-dom": "^21.0.4",
     "prettier": "^3.9.1",
     "rollup": "^4.62.2",
     "rollup-plugin-serve": "^1.1.0",
@@ -52,17 +52,23 @@
     "rollup-plugin-typescript2": "^0.37.0",
     "typescript": "^5.7.3",
     "typescript-eslint": "^8.62.0",
-    "vitest": "^4.1.11"
+    "vitest": "^4.1.12"
   },
   "overrides": {
     "lit": "^3.3.3",
     "lit-html": "^3.3.3",
     "lit-element": "^4.2.2",
     "@lit/reactive-element": "^2.1.2",
-    "serialize-javascript": "^7.0.6"
+    "serialize-javascript": "^7.0.6",
+    "@stryker-mutator/core": {
+      "minimatch": "^11.0.9",
+      "typed-rest-client": {
+        "qs": "^6.17.1"
+      }
+    }
   },
   "scripts": {
-    "start": "rollup -c rollup.config.dev.js --watch",
+    "start": "rollup -c --watch",
     "build": "npm run lint && npm run rollup",
     "lint": "eslint src/*.ts",
     "rollup": "rollup -c",

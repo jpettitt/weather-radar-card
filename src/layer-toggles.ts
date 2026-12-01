@@ -5,7 +5,7 @@ import { ViewerState } from './viewer-state';
 import { isBlitzortungLoaded } from './lightning-helpers';
 import { localize } from './localize/localize';
 
-type BuiltInOverlayKey = 'alerts' | 'wind' | 'wildfires' | 'lightning';
+type BuiltInOverlayKey = 'alerts' | 'wind' | 'wildfires' | 'earthquakes' | 'lightning';
 export type OverlayKey = BuiltInOverlayKey | `geojson:${string}`;
 
 export function geoJsonOverlayKey(id: string): OverlayKey {
@@ -21,6 +21,7 @@ const OVERLAYS: { key: OverlayKey; icon: string }[] = [
   { key: 'alerts', icon: 'mdi:alert' },
   { key: 'wind', icon: 'mdi:weather-windy' },
   { key: 'wildfires', icon: 'mdi:fire' },
+  { key: 'earthquakes', icon: 'mdi:pulse' },
   { key: 'lightning', icon: 'mdi:flash' },
 ];
 
@@ -57,6 +58,7 @@ export function overlayConfigured(
     case 'alerts': return cfg.show_alerts === true;
     case 'wind': return cfg.dwd_wind === 'barbs' || cfg.dwd_wind === 'arrows' || cfg.dwd_wind_flow === true;
     case 'wildfires': return cfg.show_wildfires === true;
+    case 'earthquakes': return cfg.show_earthquakes === true;
     case 'lightning': return cfg.show_lightning === true && isBlitzortungLoaded(hass);
   }
   return false;

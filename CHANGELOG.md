@@ -11,6 +11,39 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - **External GeoJSON line overlays.** YAML can now add opt-in `geojson_overlays` for `LineString` and `MultiLineString` data, with property-based colours, safe popups, configurable layer-button icons, independent layer controls, refresh scheduling, shared in-memory caching, and optional bounds / minimum-zoom filtering. See [External GeoJSON overlays](docs/overlays.md#external-geojson-overlays).
 
+## [4.1.0-beta1] - 2026-11-25
+
+> **Beta 1 of 4.1.0.** 4.0.1-beta1 with an earthquake overlay and a fix for lightning after a pan across the 180° line. 4.0.0 is the current stable release.
+
+### Added
+
+- **Earthquake overlay.** `show_earthquakes` shows recent earthquakes worldwide from the USGS real-time feeds, in the style of the USGS map: the size shows the magnitude, the colour shows the age, and a diamond is a different event, for example a quarry blast. `earthquake_min_magnitude` (default 2.5) and `earthquake_period` (`hour`, `day`, `week` or `month`; default `day`) select the events. `earthquake_radius_km` shows only the events near the map centre. A popup gives the magnitude, place, time, depth and review status. When USGS has the data, it also gives the felt reports, the PAGER alert level and a tsunami.gov link. The overlay has a layer toggle and a section in the editor.
+
+### Fixed
+
+- **Lightning after a pan across the 180° line.** When you panned the map across the antimeridian, for example west from the US to Asia, the card drew the strikes 360° away from the view, and you could not click them. Now the card draws them in the view.
+
+### Documentation
+
+- **Network access.** [docs/network-access.md](docs/network-access.md) lists each server outside Home Assistant that the card contacts, why, and when. The README links to it.
+
+## [4.0.1-beta1] - 2026-11-20
+
+> **Beta 1 of 4.0.1.** 4.0.0 with a MapLibre security update, install steps for the Home Assistant Marketplace, and updated development packages. The card works the same as 4.0.0. 4.0.0 is the current stable release.
+
+### Security
+
+- **MapLibre 5.24.0 → 5.24.1** for [GHSA-jrc7-96c5-q579](https://github.com/advisories/GHSA-jrc7-96c5-q579) (critical: an attribution string can get past the HTML sanitizer). Only MapLibre's attribution control uses that sanitizer, and the card turns that control off, so the card was not exposed. MapLibre's advisory lists 5.24.1 as patched. GitHub's advisory database still lists all versions up to 6.4.0, so `npm audit` continues to flag 5.24.1.
+
+### Internal
+
+- **Development packages: `npm audit` fixes.** vitest 4.1.12, happy-dom 21, eslint 10.15, typescript-eslint 8.73, vite 8.3.8 and their dependencies. Stryker 10.1.1 (the latest) requires a vulnerable minimatch and qs, so `overrides` give it minimatch 11 and qs 6.17; mutation results do not change. These packages are only for tests and the build, so the release files do not change.
+- **`npm start` works again.** It failed from 3.0.0: the dev configuration (`rollup.config.dev.js`) could not import the CSS files. `npm start` now runs `rollup -c --watch` on the production configuration, so it also builds the MapLibre file. The dev server uses port 5001, because macOS AirPlay Receiver uses 5000; set `PORT` to change it. Watch mode now also writes the `.gz` files, because HA serves an old `.gz` before a new `.js`.
+
+### Documentation
+
+- **Install and update with the Marketplace.** Home Assistant 2026.11 replaces HACS with the built-in Marketplace (**Settings** > **Marketplace**). The README, the 4.0 upgrade guide and the bug-report template now give the steps for the Marketplace and for HACS. The card, `hacs.json` and the release files did not change: the Marketplace installs the same files to the same folder.
+
 ## [4.0.0] - 2026-11-03
 
 > **4.0 release.** 4.0.0-rc4 with the fix below. 4.0 adds Home Assistant's vector map under the radar (`map_style: MapTilesVector`), `vector_style`, `theme_mode`, Satellite labels above the radar, view presets and layer toggles. It needs Home Assistant 2025.3 or later. The sections from 4.0.0-alpha1 to 4.0.0-rc4 below list all changes from 3.13.0. [Upgrading to 4.0](docs/upgrading-to-4.0.md) lists the breaking changes.
