@@ -906,6 +906,7 @@ export class WeatherRadarCard extends LitElement implements LovelaceCard {
       const key = geoJsonOverlayKey(source.id);
       if (!this._overlayVisibility.isOn(key) || this._geoJsonLayers.has(source.id)) continue;
       const layer = new GeoJsonOverlayLayer(this._map, () => source, () => this.hass?.locale);
+      if (this._viewHidden) layer.pause();
       this._geoJsonLayers.set(source.id, layer);
       void layer.start();
     }

@@ -4,6 +4,7 @@ import { WeatherRadarCardConfig } from './types';
 import { ViewerState } from './viewer-state';
 import { isBlitzortungLoaded } from './lightning-helpers';
 import { localize } from './localize/localize';
+import { enabledGeoJsonSources } from './geojson-overlay-layer';
 
 type BuiltInOverlayKey = 'alerts' | 'wind' | 'wildfires' | 'earthquakes' | 'lightning';
 export type OverlayKey = BuiltInOverlayKey | `geojson:${string}`;
@@ -34,8 +35,7 @@ export function configuredOverlayKeys(
 ): OverlayKey[] {
   return [
     ...OVERLAY_KEYS.filter((key) => overlayConfigured(key, cfg, hass)),
-    ...(cfg.geojson_overlays ?? [])
-      .filter((source) => source.enabled === true)
+    ...enabledGeoJsonSources(cfg.geojson_overlays)
       .map((source) => geoJsonOverlayKey(source.id)),
   ];
 }

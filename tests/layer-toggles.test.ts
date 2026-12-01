@@ -38,6 +38,15 @@ describe('overlayConfigured', () => {
     }), undefined)).toEqual(['alerts', 'geojson:ridge_to_rivers']);
   });
 
+  it('lists each enabled GeoJSON source id only once', () => {
+    expect(configuredOverlayKeys(cfg({
+      geojson_overlays: [
+        { id: 'trails', name: 'First', url: 'https://example.invalid/first.geojson', enabled: true },
+        { id: 'trails', name: 'Second', url: 'https://example.invalid/second.geojson', enabled: true },
+      ],
+    }), undefined)).toEqual(['geojson:trails']);
+  });
+
   it('counts barbs, arrows or streamlines as wind', () => {
     expect(overlayConfigured('wind', cfg({ dwd_wind: 'barbs' }), undefined)).toBe(true);
     expect(overlayConfigured('wind', cfg({ dwd_wind: 'arrows' }), undefined)).toBe(true);

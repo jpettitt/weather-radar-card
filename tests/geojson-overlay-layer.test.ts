@@ -181,10 +181,31 @@ describe('GeoJsonOverlayLayer', () => {
     map.remove();
   });
 
+  it('refreshes immediately on resume when its preserved due time elapsed while hidden', async () => {
+    vi.useFakeTimers();
+    const map = makeMap();
+    const fetchMock = vi.fn(() => Promise.resolve(new Response(JSON.stringify(TRAILS), { status: 200 })));
+    vi.stubGlobal('fetch', fetchMock);
+    const layer = new GeoJsonOverlayLayer(map, () => ({
+      id: 'overdue', name: 'Overdue', url: 'https://example.invalid/overdue.geojson', refresh_minutes: 5,
+    }));
+
+    await layer.start();
+    await vi.advanceTimersByTimeAsync(120_000);
+    layer.pause();
+    await vi.advanceTimersByTimeAsync(60 * 60_000);
+    layer.resume();
+    await vi.advanceTimersByTimeAsync(0);
+
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    layer.clear();
+    map.remove();
+  });
+
   it('pauses refreshes while hidden and resumes them when visible', async () => {
     vi.useFakeTimers();
     const map = makeMap();
-    const fetchMock = vi.fn().mockResolvedValue(new Response(JSON.stringify(TRAILS), { status: 200 }));
+    const fetchMock = vi.fn(() => Promise.resolve(new Response(JSON.stringify(TRAILS), { status: 200 })));
     vi.stubGlobal('fetch', fetchMock);
     const layer = new GeoJsonOverlayLayer(map, () => ({
       id: 'pausable', name: 'Pausable', url: 'https://example.invalid/pausable.geojson', refresh_minutes: 1,
@@ -196,8 +217,10 @@ describe('GeoJsonOverlayLayer', () => {
     expect(fetchMock).toHaveBeenCalledTimes(1);
 
     layer.resume();
-    await vi.advanceTimersByTimeAsync(60_000);
+    await vi.advanceTimersByTimeAsync(0);
     expect(fetchMock).toHaveBeenCalledTimes(2);
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(fetchMock).toHaveBeenCalledTimes(3);
     layer.clear();
     map.remove();
   });
@@ -237,7 +260,8 @@ describe('GeoJsonOverlayLayer', () => {
     const parents: L.Layer[] = [];
     map.eachLayer((parent) => parents.push(parent));
     const first = parents.find((parent) => parent instanceof L.GeoJSON) as L.GeoJSON;
-    (first.getLayers()[0] as L.Path).openPopup();
+    const tappedAt = L.latLng(43.7, -116.29);
+    (first.getLayers()[0] as L.Path).openPopup(tappedAt);
 
     await vi.advanceTimersByTimeAsync(60_000);
 
@@ -245,7 +269,9 @@ describe('GeoJsonOverlayLayer', () => {
     const refreshedParents: L.Layer[] = [];
     map.eachLayer((parent) => refreshedParents.push(parent));
     const refreshed = refreshedParents.find((parent) => parent instanceof L.GeoJSON) as L.GeoJSON;
-    expect((refreshed.getLayers()[0] as L.Path).isPopupOpen()).toBe(true);
+    const refreshedPath = refreshed.getLayers()[0] as L.Path;
+    expect(refreshedPath.isPopupOpen()).toBe(true);
+    expect(refreshedPath.getPopup()?.getLatLng()).toEqual(tappedAt);
     layer.clear();
     map.remove();
   });

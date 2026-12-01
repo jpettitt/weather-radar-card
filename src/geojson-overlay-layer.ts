@@ -114,6 +114,8 @@ export class GeoJsonOverlayLayer {
 
   private _refreshTimer: ReturnType<typeof setTimeout> | null = null;
 
+  private _refreshDueAt: number | null = null;
+
   private _request: Promise<void> | null = null;
 
   private _started = false;
@@ -121,6 +123,8 @@ export class GeoJsonOverlayLayer {
   private _paused = false;
 
   private _openFeatureId: string | number | null = null;
+
+  private _openPopupLatLng: L.LatLng | null = null;
 
   private _restoringPopup = false;
 
@@ -174,8 +178,13 @@ export class GeoJsonOverlayLayer {
   resume(): void {
     if (!this._paused) return;
     this._paused = false;
-    if (this._layer) this._scheduleRefresh();
-    else void this._updateRelevance();
+    if (this._layer && this._refreshDueAt !== null) {
+      const remaining = this._refreshDueAt - Date.now();
+      if (remaining <= 0) void this._refresh();
+      else this._armRefresh(remaining);
+    } else if (!this._layer) {
+      void this._updateRelevance();
+    }
   }
 
   private _suspend(): void {
@@ -219,24 +228,36 @@ export class GeoJsonOverlayLayer {
 
   private _scheduleRefresh(): void {
     if (this._paused) return;
-    if (this._refreshTimer) clearTimeout(this._refreshTimer);
     const refreshMs = refreshOverrideMs(this._source().refresh_minutes, 60_000, MIN_REFRESH_MS);
-    if (refreshMs === null) return;
+    if (refreshMs === null) {
+      this._refreshDueAt = null;
+      return;
+    }
+    this._refreshDueAt = Date.now() + refreshMs;
+    this._armRefresh(refreshMs);
+  }
+
+  private _armRefresh(delayMs: number): void {
+    if (this._refreshTimer) clearTimeout(this._refreshTimer);
     this._refreshTimer = setTimeout(() => {
       this._refreshTimer = null;
+      this._refreshDueAt = null;
       void this._refresh();
-    }, refreshMs);
+    }, delayMs);
   }
 
   clear(): void {
     this._started = false;
+    this._refreshDueAt = null;
     this._openFeatureId = null;
+    this._openPopupLatLng = null;
     this._map.off('moveend zoomend', this._onMapChanged);
     this._suspend();
   }
 
   private _render(features: GeoJSON.Feature[], source: GeoJsonOverlaySource): void {
     const popupId = this._openFeatureId;
+    const popupLatLng = this._openPopupLatLng;
     const popupLayers: L.Layer[] = [];
     this._restoringPopup = popupId !== null;
     if (this._layer) this._map.removeLayer(this._layer);
@@ -246,9 +267,15 @@ export class GeoJsonOverlayLayer {
       onEachFeature: (feature, layer) => {
         if ((source.popup_fields?.length ?? 0) === 0) return;
         const featureId = stableFeatureId(feature);
-        layer.on('popupopen', () => { this._openFeatureId = featureId; });
+        layer.on('popupopen', () => {
+          this._openFeatureId = featureId;
+          this._openPopupLatLng = layer.getPopup()?.getLatLng() ?? null;
+        });
         layer.on('popupclose', () => {
-          if (!this._restoringPopup) this._openFeatureId = null;
+          if (!this._restoringPopup) {
+            this._openFeatureId = null;
+            this._openPopupLatLng = null;
+          }
         });
         layer.bindPopup(() => buildPopupHtml(feature.properties, source, this._getLocale?.()), {
           autoPan: true,
@@ -259,8 +286,11 @@ export class GeoJsonOverlayLayer {
     } as L.GeoJSONOptions);
     this._layer.addTo(this._map);
     this._restoringPopup = false;
-    if (popupLayers.length > 0) (popupLayers[0] as L.Path).openPopup();
-    else if (popupId !== null) this._openFeatureId = null;
+    if (popupLayers.length > 0) (popupLayers[0] as L.Path).openPopup(popupLatLng ?? undefined);
+    else if (popupId !== null) {
+      this._openFeatureId = null;
+      this._openPopupLatLng = null;
+    }
   }
 }
 
