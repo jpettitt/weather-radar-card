@@ -1,7 +1,9 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import * as L from 'leaflet';
+import type { HomeAssistant } from 'custom-card-helpers';
 import {
   GeoJsonOverlayLayer, enabledGeoJsonSources, colorForFeature, buildPopupHtml, isGeoJsonSourceRelevant,
+  entityChangeKey, entityLineFeatures, MAX_ENTITY_FEATURES, MAX_ENTITY_JSON_LENGTH,
   _resetGeoJsonOverlayCacheForTests,
 } from '../src/geojson-overlay-layer';
 
@@ -304,6 +306,274 @@ describe('GeoJsonOverlayLayer', () => {
     const afterClear: L.Layer[] = [];
     map.eachLayer((parent) => afterClear.push(parent));
     expect(afterClear.some((parent) => parent instanceof L.GeoJSON)).toBe(false);
+    map.remove();
+  });
+});
+
+describe('GeoJsonOverlayLayer entity source', () => {
+  const ENTITY = 'sensor.storm_tracks';
+  const line = (id: number, lon = -116.2): GeoJSON.Feature => ({
+    type: 'Feature',
+    id,
+    properties: { name: `Track ${id}` },
+    geometry: { type: 'LineString', coordinates: [[lon, 43.7], [lon + 0.01, 43.71]] },
+  });
+  const hassWith = (features: unknown, lastUpdated = '2026-01-01T00:00:00+00:00'): HomeAssistant => ({
+    states: { [ENTITY]: { entity_id: ENTITY, state: 'ok', attributes: { features }, last_updated: lastUpdated } },
+  }) as unknown as HomeAssistant;
+  const entitySource = { id: 'tracks', name: 'Tracks', entity: ENTITY, popup_fields: ['name'] };
+
+  function drawnPaths(map: L.Map): L.Path[] {
+    const parents: L.Layer[] = [];
+    map.eachLayer((parent) => parents.push(parent));
+    return parents.flatMap((parent) => parent instanceof L.GeoJSON ? parent.getLayers() : []) as L.Path[];
+  }
+
+  it('enables a source with exactly one of url and entity', () => {
+    expect(enabledGeoJsonSources([
+      { id: 'entity', name: 'Entity', entity: ENTITY, enabled: true },
+      { id: 'both', name: 'Both', entity: ENTITY, url: 'https://example.invalid/both.geojson', enabled: true },
+      { id: 'neither', name: 'Neither', enabled: true },
+      { id: 'blank', name: 'Blank', entity: '', enabled: true },
+    ]).map((source) => source.id)).toEqual(['entity']);
+  });
+
+  const acceptedIds = (hass: HomeAssistant | undefined): unknown[] => {
+    const read = entityLineFeatures(hass, ENTITY);
+    if (!read.ok) throw new Error(`refused: ${read.reason}`);
+    return read.features.map((feature) => feature.id);
+  };
+
+  it('reads only Feature objects with line geometry from the features attribute', () => {
+    expect(acceptedIds(hassWith([
+      line(1),
+      { type: 'Feature', geometry: { type: 'Point', coordinates: [-116.2, 43.7] }, properties: {} },
+      { type: 'LineString', coordinates: [[-116.2, 43.7], [-116.1, 43.8]] },
+      null,
+      'text',
+      line(2),
+    ]))).toEqual([1, 2]);
+  });
+
+  it('gives no features for a missing entity or a missing features attribute', () => {
+    expect(entityLineFeatures(undefined, ENTITY)).toEqual({ ok: true, features: [] });
+    expect(entityLineFeatures(hassWith(undefined), ENTITY)).toEqual({ ok: true, features: [] });
+    expect(entityChangeKey(undefined, ENTITY)).toBe('');
+  });
+
+  it('refuses a features value that is not a list', () => {
+    const read = entityLineFeatures(hassWith({ type: 'FeatureCollection', features: [line(1)] }), ENTITY);
+    expect(read).toEqual({ ok: false, reason: 'features is not a list' });
+  });
+
+  it('accepts MAX_ENTITY_FEATURES entries and refuses one more', () => {
+    const many = (count: number) => Array.from({ length: count }, (_, index) => line(index));
+    expect(acceptedIds(hassWith(many(MAX_ENTITY_FEATURES)))).toHaveLength(MAX_ENTITY_FEATURES);
+    const read = entityLineFeatures(hassWith(many(MAX_ENTITY_FEATURES + 1)), ENTITY);
+    expect(read.ok).toBe(false);
+    expect(!read.ok && read.reason).toContain(`${MAX_ENTITY_FEATURES + 1} features`);
+  });
+
+  it('refuses a list longer than MAX_ENTITY_JSON_LENGTH as JSON', () => {
+    const withName = (name: string) => [{ ...line(1), properties: { name } }];
+    const overhead = JSON.stringify(withName('')).length;
+    expect(acceptedIds(hassWith(withName('x'.repeat(MAX_ENTITY_JSON_LENGTH - overhead))))).toEqual([1]);
+    const read = entityLineFeatures(hassWith(withName('x'.repeat(MAX_ENTITY_JSON_LENGTH - overhead + 1))), ENTITY);
+    expect(read.ok).toBe(false);
+    expect(!read.ok && read.reason).toContain('characters as JSON');
+  });
+
+  it('refuses a list that cannot be written as JSON', () => {
+    const looped: Record<string, unknown> = { ...line(1) };
+    looped.self = looped;
+    expect(entityLineFeatures(hassWith([looped]), ENTITY)).toEqual({ ok: false, reason: 'features cannot be read as JSON' });
+  });
+
+  it('keeps the last good lines and warns once when an update is refused', async () => {
+    const map = makeMap();
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const layer = new GeoJsonOverlayLayer(map, () => entitySource, undefined, hassWith([line(1), line(2)], 't1'));
+    await layer.start();
+    const drawn = drawnPaths(map);
+    expect(drawn).toHaveLength(2);
+
+    const tooMany = Array.from({ length: MAX_ENTITY_FEATURES + 1 }, (_, index) => line(index));
+    layer.updateHass(hassWith(tooMany, 't2'));
+    layer.updateHass(hassWith(tooMany, 't2'));
+    layer.updateHass(hassWith('not a list', 't3'));
+    expect(drawnPaths(map)).toEqual(drawn);
+    const refusals = warn.mock.calls.map(([text]) => String(text)).filter((text) => text.includes('last good data stays'));
+    expect(refusals).toHaveLength(2);
+    expect(refusals[0]).toContain('GeoJSON overlay "tracks"');
+
+    layer.updateHass(hassWith([line(3)], 't4'));
+    expect(drawnPaths(map)).toHaveLength(1);
+    warn.mockRestore();
+    layer.clear();
+    map.remove();
+  });
+
+  it('draws the last good lines again when it returns in bounds while the entity is refused', async () => {
+    const map = makeMap();
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const layer = new GeoJsonOverlayLayer(map, () => ({
+      ...entitySource, bounds: [-116.32, 43.53, -115.97, 43.81] as [number, number, number, number],
+    }), undefined, hassWith([line(1)], 't1'));
+    await layer.start();
+
+    map.setView([0, 0], 10, { animate: false });
+    await Promise.resolve();
+    layer.updateHass(hassWith('not a list', 't2'));
+    map.setView([43.7, -116.2], 10, { animate: false });
+    await Promise.resolve();
+
+    expect(drawnPaths(map)).toHaveLength(1);
+    warn.mockRestore();
+    layer.clear();
+    map.remove();
+  });
+
+  it('draws nothing when the first read is refused', async () => {
+    const map = makeMap();
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const layer = new GeoJsonOverlayLayer(map, () => entitySource, undefined, hassWith('not a list'));
+    await layer.start();
+    expect(drawnPaths(map)).toHaveLength(0);
+    warn.mockRestore();
+    layer.clear();
+    map.remove();
+  });
+
+  it('draws from the entity without a network request', async () => {
+    const map = makeMap();
+    const fetchMock = vi.fn();
+    vi.stubGlobal('fetch', fetchMock);
+    const layer = new GeoJsonOverlayLayer(map, () => entitySource, undefined, hassWith([line(1), line(2)]));
+
+    await layer.start();
+
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(drawnPaths(map)).toHaveLength(2);
+    layer.clear();
+    expect(drawnPaths(map)).toHaveLength(0);
+    map.remove();
+  });
+
+  it('draws again only when the entity changed', async () => {
+    const map = makeMap();
+    const layer = new GeoJsonOverlayLayer(map, () => entitySource, undefined, hassWith([line(1)], 't1'));
+    await layer.start();
+    const first = drawnPaths(map)[0];
+
+    layer.updateHass(hassWith([line(1), line(2)], 't1'));
+    expect(drawnPaths(map)).toEqual([first]);
+
+    layer.updateHass(hassWith([line(1), line(2)], 't2'));
+    expect(drawnPaths(map)).toHaveLength(2);
+    expect(drawnPaths(map)).not.toContain(first);
+    layer.clear();
+    map.remove();
+  });
+
+  it('ignores entity changes while paused and draws the newest on resume', async () => {
+    const map = makeMap();
+    const layer = new GeoJsonOverlayLayer(map, () => entitySource, undefined, hassWith([line(1)], 't1'));
+    await layer.start();
+    layer.pause();
+
+    layer.updateHass(hassWith([line(1), line(2)], 't2'));
+    expect(drawnPaths(map)).toHaveLength(1);
+
+    layer.resume();
+    expect(drawnPaths(map)).toHaveLength(2);
+    layer.clear();
+    map.remove();
+  });
+
+  it('keeps an identified feature popup open when the entity changes', async () => {
+    const map = makeMap();
+    const layer = new GeoJsonOverlayLayer(map, () => entitySource, undefined, hassWith([line(7)], 't1'));
+    await layer.start();
+    const tappedAt = L.latLng(43.705, -116.195);
+    drawnPaths(map)[0].openPopup(tappedAt);
+
+    layer.updateHass(hassWith([line(7), line(8, -116.3)], 't2'));
+
+    const reopened = drawnPaths(map).find((path) => path.isPopupOpen());
+    expect(reopened).toBeDefined();
+    expect(reopened?.getPopup()?.getLatLng()).toEqual(tappedAt);
+    layer.clear();
+    map.remove();
+  });
+
+  it('leaves out only the entries with malformed line coordinates', () => {
+    const withCoordinates = (type: string, coordinates: unknown) =>
+      ({ type: 'Feature', properties: {}, geometry: { type, coordinates } });
+    expect(acceptedIds(hassWith([
+      line(1),
+      withCoordinates('LineString', null),
+      withCoordinates('LineString', 'text'),
+      withCoordinates('LineString', []),
+      withCoordinates('LineString', [[-116.2, 43.7]]),
+      withCoordinates('LineString', [['x', 'y'], [1, 2]]),
+      withCoordinates('LineString', [[-116.2, Infinity], [1, 2]]),
+      withCoordinates('LineString', [null, [1, 2]]),
+      withCoordinates('MultiLineString', []),
+      withCoordinates('MultiLineString', [[[-116.2, 43.7], [-116.1, 43.8]], null]),
+      { type: 'Feature', properties: {}, geometry: null },
+      { type: 'Feature', properties: {}, geometry: { type: 'MultiLineString', coordinates: [[[-116.2, 43.7], [-116.1, 43.8]]] }, id: 2 },
+      line(3),
+    ]))).toEqual([1, 2, 3]);
+  });
+
+  it('keeps drawing the good lines when one entry of an update is malformed', async () => {
+    const map = makeMap();
+    const layer = new GeoJsonOverlayLayer(map, () => entitySource, undefined, hassWith([line(1), line(2)], 't1'));
+    await layer.start();
+    expect(drawnPaths(map)).toHaveLength(2);
+
+    const broken = { type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates: null } };
+    layer.updateHass(hassWith([line(1), broken], 't2'));
+    expect(drawnPaths(map)).toHaveLength(1);
+    layer.clear();
+    map.remove();
+  });
+
+  it('warns once per entity change when a draw fails, and keeps the card running', async () => {
+    const map = makeMap();
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const layer = new GeoJsonOverlayLayer(map, () => entitySource, undefined, hassWith([line(1)], 't1'));
+    const render = vi.spyOn(layer as unknown as { _render: () => void }, '_render')
+      .mockImplementationOnce(() => { throw new Error('draw failed in Leaflet'); });
+
+    await expect(layer.start()).resolves.toBeUndefined();
+    layer.updateHass(hassWith([line(1)], 't1'));
+    expect(warn.mock.calls.filter(([text]) => String(text).includes('draw failed'))).toHaveLength(1);
+
+    layer.updateHass(hassWith([line(1)], 't2'));
+    expect(render).toHaveBeenCalledTimes(2);
+    expect(drawnPaths(map)).toHaveLength(1);
+    warn.mockRestore();
+    layer.clear();
+    map.remove();
+  });
+
+  it('hides an entity source outside its bounds and draws it again on return', async () => {
+    const map = makeMap();
+    const layer = new GeoJsonOverlayLayer(map, () => ({
+      ...entitySource, bounds: [-116.32, 43.53, -115.97, 43.81] as [number, number, number, number],
+    }), undefined, hassWith([line(1)]));
+    await layer.start();
+    expect(drawnPaths(map)).toHaveLength(1);
+
+    map.setView([0, 0], 10, { animate: false });
+    await Promise.resolve();
+    expect(drawnPaths(map)).toHaveLength(0);
+
+    map.setView([43.7, -116.2], 10, { animate: false });
+    await Promise.resolve();
+    expect(drawnPaths(map)).toHaveLength(1);
+    layer.clear();
     map.remove();
   });
 });

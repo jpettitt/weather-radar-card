@@ -583,6 +583,7 @@ export class WeatherRadarCard extends LitElement implements LovelaceCard {
       this._wildfireLayer?.updateHass(this.hass);
       this._alertsLayer?.updateHass(this.hass);
       this._lightningLayer?.updateHass(this.hass);
+      for (const layer of this._geoJsonLayers.values()) layer.updateHass(this.hass);
     }
   }
 
@@ -905,7 +906,7 @@ export class WeatherRadarCard extends LitElement implements LovelaceCard {
     for (const source of sources) {
       const key = geoJsonOverlayKey(source.id);
       if (!this._overlayVisibility.isOn(key) || this._geoJsonLayers.has(source.id)) continue;
-      const layer = new GeoJsonOverlayLayer(this._map, () => source, () => this.hass?.locale);
+      const layer = new GeoJsonOverlayLayer(this._map, () => source, () => this.hass?.locale, this.hass);
       if (this._viewHidden) layer.pause();
       this._geoJsonLayers.set(source.id, layer);
       void layer.start();
