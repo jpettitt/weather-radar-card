@@ -62,3 +62,13 @@ describe('docs/network-access.md', () => {
     for (const h of NOT_CONTACTED) expect(hosts.has(h), h).toBe(true);
   });
 });
+
+// disclosure.yaml gives the same data to review tools. It also lists the
+// NOT_CONTACTED hosts (x-not-contacted), so no host is skipped here.
+describe('disclosure.yaml', () => {
+  it('names every host in src/', () => {
+    const disclosure = readFileSync(join(process.cwd(), 'disclosure.yaml'), 'utf8');
+    const missing = [...sourceHosts()].filter((h) => !disclosure.includes(h));
+    expect(missing).toEqual([]);
+  });
+});

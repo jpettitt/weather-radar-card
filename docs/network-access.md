@@ -37,7 +37,8 @@ These requests go to your Home Assistant, not to an outside server:
 
 - Your browser's IP address, as with each request on the web.
 - Tile and wind requests ask for the part of the map that you see.
-- Tile requests send only the address of your Home Assistant (for example `https://ha.example.com`) as `Referer`, not the dashboard path. Other requests send no `Referer`, because Home Assistant's pages set `Referrer-Policy: no-referrer`.
+- Each request sends the address of your Home Assistant (for example `https://ha.example.com`), not the dashboard path. The browser adds it as `Origin`, because the request goes to a different site.
+- Tile requests also send that address as `Referer`. Other requests send no `Referer`, because Home Assistant's pages set `Referrer-Policy: no-referrer`.
 - CARTO tile requests include your `carto_api_key`.
 
 ## Links
