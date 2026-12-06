@@ -1,0 +1,282 @@
+# yaml-language-server: $schema=https://ha-barkley.github.io/disclosure/v1/schema.json
+# disclosure.yaml for Weather Radar Card, a Home Assistant dashboard card.
+# Spec: https://ha-barkley.github.io/disclosure/
+# docs/network-access.md gives the same data for users. Keep the two in step.
+version: 1
+
+# The card runs in the browser, so each connection starts there. Each request
+# is a cross-origin fetch(), so the browser adds an Origin header with the
+# address of your Home Assistant. Tile requests also send that address, without
+# the dashboard path, as Referer.
+connections:
+  - destination: api.rainviewer.com
+    source: browser
+    purpose: The list of RainViewer radar frames.
+    run_by: vendor
+    run_by_name: RainViewer
+    network: internet
+    encrypted: always
+    when: setting
+    setting: data_source
+    condition: "data_source: RainViewer, or data_source not set"
+    on_by_default: true
+    sends: [ip_address, ha_address]
+  - destination: tilecache.rainviewer.com
+    destination_set_by: server_reply
+    source: browser
+    purpose: RainViewer radar tiles.
+    run_by: vendor
+    run_by_name: RainViewer
+    network: internet
+    encrypted: always
+    when: setting
+    setting: data_source
+    condition: "data_source: RainViewer, or data_source not set"
+    on_by_default: true
+    sends: [ip_address, map_area, ha_address]
+    note: The frame list from api.rainviewer.com gives the tile host. The card uses tilecache.rainviewer.com when the list gives none.
+  - destination: opengeo.ncep.noaa.gov
+    source: browser
+    purpose: NOAA radar frame times and tiles.
+    run_by: vendor
+    run_by_name: NOAA
+    network: internet
+    encrypted: always
+    when: setting
+    setting: data_source
+    condition: "data_source: NOAA"
+    on_by_default: false
+    sends: [ip_address, map_area, ha_address]
+  - destination: mapservices.weather.noaa.gov
+    source: browser
+    purpose: NOAA radar tiles from an older service.
+    run_by: vendor
+    run_by_name: NOAA
+    network: internet
+    encrypted: always
+    when: setting
+    setting: data_source
+    condition: "data_source: NOAA, only when the card cannot read the frame times from opengeo.ncep.noaa.gov"
+    on_by_default: false
+    sends: [ip_address, map_area, ha_address]
+  - destination: mapservices.weather.noaa.gov
+    source: browser
+    purpose: NDFD wind data for the wind overlays.
+    run_by: vendor
+    run_by_name: NOAA
+    network: internet
+    encrypted: always
+    when: setting
+    setting: dwd_wind or dwd_wind_flow
+    condition: "A wind overlay with wind_source: ndfd_wind, when the map centre is in NDFD coverage (US)"
+    on_by_default: false
+    sends: [ip_address, map_area, ha_address]
+  - destination: maps.dwd.de
+    source: browser
+    purpose: "DWD radar and forecast: the newest model run, frame times and tiles."
+    run_by: vendor
+    run_by_name: Deutscher Wetterdienst (DWD)
+    network: internet
+    encrypted: always
+    when: setting
+    setting: data_source
+    condition: "data_source: DWD"
+    on_by_default: false
+    sends: [ip_address, map_area, ha_address]
+  - destination: maps.dwd.de
+    source: browser
+    purpose: DWD ICON and AICON wind data for the wind overlays.
+    run_by: vendor
+    run_by_name: Deutscher Wetterdienst (DWD)
+    network: internet
+    encrypted: always
+    when: setting
+    setting: dwd_wind or dwd_wind_flow
+    condition: "A wind overlay with wind_source: dwd_aicon (the default) or dwd_icon. With wind_source: ndfd_wind, when the map centre is outside NDFD coverage"
+    on_by_default: false
+    sends: [ip_address, map_area, ha_address]
+  - destination: api.weather.gov
+    destination_set_by: server_reply
+    source: browser
+    purpose: Active NWS alerts, and the outlines of their zones.
+    run_by: vendor
+    run_by_name: US National Weather Service
+    network: internet
+    encrypted: always
+    when: setting
+    setting: show_alerts
+    on_by_default: false
+    sends: [ip_address, ha_address]
+    note: The card gets all active US alerts, not those for one place. Each alert gives the addresses of its zone outlines, which are on api.weather.gov.
+  - destination: services3.arcgis.com
+    source: browser
+    purpose: US wildfire perimeters (NIFC WFIGS).
+    run_by: third_party
+    run_by_name: Esri ArcGIS Online, for the US National Interagency Fire Center
+    network: internet
+    encrypted: always
+    when: setting
+    setting: show_wildfires
+    on_by_default: false
+    sends: [ip_address, ha_address]
+    note: The card gets all US fires, not those for one place.
+  - destination: inciweb.wildfire.gov
+    source: browser
+    purpose: Finds the InciWeb page of a fire, for the link in its popup.
+    run_by: vendor
+    run_by_name: InciWeb (US Forest Service)
+    network: internet
+    encrypted: always
+    when: user_action
+    setting: show_wildfires
+    condition: "show_wildfires: true, when you open a fire popup"
+    on_by_default: false
+    sends: [ip_address, ha_address]
+    note: The request names the fire.
+  - destination: earthquake.usgs.gov
+    source: browser
+    purpose: The USGS earthquake feed.
+    run_by: vendor
+    run_by_name: US Geological Survey
+    network: internet
+    encrypted: always
+    when: setting
+    setting: show_earthquakes
+    on_by_default: false
+    sends: [ip_address, ha_address]
+    note: The feed is for the whole world, not for one place.
+  - destination:
+      - a.basemaps.cartocdn.com
+      - b.basemaps.cartocdn.com
+      - c.basemaps.cartocdn.com
+      - d.basemaps.cartocdn.com
+    source: browser
+    purpose: CARTO map tiles and labels.
+    run_by: third_party
+    run_by_name: CARTO
+    network: internet
+    encrypted: always
+    when: setting
+    setting: map_style
+    condition: "map_style: Light, Dark or Voyager. Auto with a carto_api_key. Satellite labels with a carto_api_key, only where Home Assistant's map tiles cannot draw them"
+    on_by_default: false
+    sends: [ip_address, map_area, ha_address, credentials]
+    note: The credential is your carto_api_key, in the tile address.
+  - destination: server.arcgisonline.com
+    source: browser
+    purpose: Esri map tiles.
+    run_by: third_party
+    run_by_name: Esri
+    network: internet
+    encrypted: always
+    when: setting
+    setting: map_style
+    condition: "map_style: Satellite, Grey or GreyDark. Auto (the default) only when Home Assistant has no map_tiles integration (before 2026.10) and there is no carto_api_key"
+    on_by_default: true
+    sends: [ip_address, map_area, ha_address]
+  - destination:
+      - a.tile.openstreetmap.org
+      - b.tile.openstreetmap.org
+      - c.tile.openstreetmap.org
+    source: browser
+    purpose: OpenStreetMap tiles.
+    run_by: third_party
+    run_by_name: OpenStreetMap Foundation
+    network: internet
+    encrypted: always
+    when: setting
+    setting: map_style
+    condition: "map_style: OSM. MapTiles, MapTilesVector and, in a language other than English, Auto (the default), only when Home Assistant has no map_tiles integration (before 2026.10). Custom without a usable custom_tile_url"
+    on_by_default: true
+    sends: [ip_address, map_area, ha_address]
+  - destination_set_by: setting
+    setting: custom_tile_url
+    source: browser
+    purpose: Your own map tiles.
+    run_by: user
+    network: either
+    encrypted: setting
+    encryption_setting: custom_tile_url
+    when: setting
+    condition: "map_style: Custom"
+    on_by_default: false
+    sends: [ip_address, map_area, ha_address, credentials]
+    note: The address in custom_tile_url sets http or https. A credential goes only when you put a key in that address.
+
+links:
+  - host: rainviewer.com
+    purpose: Radar credits.
+  - host: weather.gov
+    purpose: Radar credits and NWS alert pages.
+  - host: dwd.de
+    purpose: Radar credits.
+  - host: openstreetmap.org
+    purpose: Map credits.
+  - host: carto.com
+    purpose: Map credits, and the page where you get a CARTO API key.
+  - host: esri.com
+    purpose: Map credits.
+  - host: arcgis.com
+    purpose: Map credits.
+  - host: leafletjs.com
+    purpose: Map library credits.
+  - host: inciweb.wildfire.gov
+    purpose: The page of a fire, from its popup.
+  - host: earthquake.usgs.gov
+    purpose: The page of an earthquake, from its popup.
+  - host: tsunami.gov
+    purpose: Tsunami information, from an earthquake popup.
+  - host: map.blitzortung.org
+    purpose: The Blitzortung map at a lightning strike, from its popup.
+    note: The link has the coordinates of the strike.
+  - host: github.com
+    purpose: The documentation of the card.
+
+pages: []
+
+credentials:
+  - what: A CARTO API key (carto_api_key)
+    asked_in: card_config
+    stored_in: card_config
+    sent_to:
+      - a.basemaps.cartocdn.com
+      - b.basemaps.cartocdn.com
+      - c.basemaps.cartocdn.com
+      - d.basemaps.cartocdn.com
+  - what: A key that you put in custom_tile_url
+    asked_in: card_config
+    stored_in: card_config
+    sent_to: [setup_address]
+    note: The card does not ask for this key. It is there only when the tile address that you give has one.
+
+login_tokens:
+  - kind: dashboard_session
+    given_to: []
+    purpose: The card uses the dashboard's connection to Home Assistant to read entity states, to keep each user's overlay choices, and to get the access token of the map_tiles integration.
+    note: The card does not read the login token itself. The map_tiles token goes only to your Home Assistant.
+
+home_assistant_access: []
+
+embedded_keys: []
+
+telemetry: []
+
+encoded_content: []
+
+compiled_code: []
+
+# The card loads two files from your Home Assistant, not from an outside
+# server: its own MapLibre file, installed with the card and loaded by content
+# hash, and the RTL text plugin of the Home Assistant frontend.
+runtime_downloads: []
+
+generated_files: []
+
+# Hosts in the code that the card does not contact.
+x-not-contacted:
+  - host: www.opengis.net
+    note: A WCS axis name, sent as a parameter value.
+  - host: tiles.example.com
+    note: The example in the custom_tile_url help text.
+  - host: tiles.versatiles.org
+    note: In the release build only. A default of the bundled VersaTiles style library, used when a page has no origin. The card gives the library the addresses of Home Assistant.
