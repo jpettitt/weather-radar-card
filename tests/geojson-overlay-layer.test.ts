@@ -95,6 +95,30 @@ describe('GeoJsonOverlayLayer', () => {
     ]);
   });
 
+  it('warns once, naming the id, when an enabled source repeats an id', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const sources = [
+      { id: 'tracks', name: 'First', url: 'https://example.invalid/first.geojson', enabled: true },
+      { id: 'tracks', name: 'Second', entity: 'sensor.tracks', enabled: true },
+    ];
+    enabledGeoJsonSources(sources);
+    enabledGeoJsonSources(sources);
+    expect(warn).toHaveBeenCalledTimes(1);
+    expect(String(warn.mock.calls[0][0])).toContain('"tracks"');
+    warn.mockRestore();
+  });
+
+  it('does not warn for distinct ids or for a disabled source that repeats an id', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    enabledGeoJsonSources([
+      { id: 'a', name: 'A', url: 'https://example.invalid/a.geojson', enabled: true },
+      { id: 'b', name: 'B', entity: 'sensor.b', enabled: true },
+      { id: 'a', name: 'A off', url: 'https://example.invalid/a2.geojson' },
+    ]);
+    expect(warn).not.toHaveBeenCalled();
+    warn.mockRestore();
+  });
+
   it('only considers a bounded source relevant near its configured area and zoom', () => {
     const map = makeMap();
     const source = {

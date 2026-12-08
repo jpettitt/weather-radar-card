@@ -39,20 +39,37 @@ export const MAX_ENTITY_FEATURES = 1000;
 /** Most characters the `features` list may take as JSON; a larger list is refused. */
 export const MAX_ENTITY_JSON_LENGTH = 256 * 1024;
 const cachedLineFeatures = new Map<string, GeoJSON.Feature[]>();
+// The card asks for its sources on each render, so a duplicate id is
+// reported once per page session, not once per call.
+const warnedDuplicateIds = new Set<string>();
 
 /** Test-only escape hatch for the process-wide source cache. */
 export function _resetGeoJsonOverlayCacheForTests(): void {
   cachedLineFeatures.clear();
+  warnedDuplicateIds.clear();
 }
 
-/** Sources that the dashboard author deliberately enabled. */
+/**
+ * Sources that the dashboard author deliberately enabled. Only the first
+ * enabled source with a given id is kept; a later one gets one warning.
+ */
 export function enabledGeoJsonSources(sources: GeoJsonOverlaySource[] | undefined): GeoJsonOverlaySource[] {
   const ids = new Set<string>();
   return (sources ?? []).filter((source) => {
-    if (source.enabled !== true || !hasOneOrigin(source) || ids.has(source.id)) return false;
+    if (source.enabled !== true || !hasOneOrigin(source)) return false;
+    if (ids.has(source.id)) {
+      warnDuplicateId(source.id);
+      return false;
+    }
     ids.add(source.id);
     return true;
   });
+}
+
+function warnDuplicateId(id: string): void {
+  if (warnedDuplicateIds.has(id)) return;
+  warnedDuplicateIds.add(id);
+  console.warn(`GeoJSON overlay "${id}": another enabled source has the same id; only the first one is drawn`);
 }
 
 function hasOneOrigin(source: GeoJsonOverlaySource): boolean {
