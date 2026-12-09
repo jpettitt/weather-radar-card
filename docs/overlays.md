@@ -22,9 +22,11 @@ dwd_wind: arrows
 
 `geojson_overlays` is a YAML-only list of independently switchable external line-data sources. It is generic: it does not contain provider-specific assumptions. The card renders GeoJSON `LineString` and `MultiLineString` features only; it deliberately ignores point and polygon features.
 
-A source is inactive until it has `enabled: true`. That opt-in prevents a URL placed in a dashboard from creating background browser requests before the dashboard author is ready. Each source `id` must be unique within the card. With `show_layer_toggles: true`, enabled sources appear beside the built-in overlays using their configured `name`; hiding one removes its Leaflet layer and stops its requests. With `viewer_layer_control: true`, that choice is saved per viewer.
+A source is inactive until it has `enabled: true`. That opt-in prevents a URL placed in a dashboard from creating background browser requests before the dashboard author is ready. Each source `id` must be unique within the card: a later enabled source with the same `id` is not drawn, and the card warns once in the browser console, naming the `id`. With `show_layer_toggles: true`, enabled sources appear beside the built-in overlays using their configured `name`; hiding one removes its Leaflet layer and stops its requests. With `viewer_layer_control: true`, that choice is saved per viewer.
 
 The browser requests the URL directly, so the server must allow cross-origin requests from Home Assistant. Use a source whose terms allow the intended reuse and set its `attribution` exactly as required by that source.
+
+A source can read an entity instead of a URL: set `entity` in place of `url`. The card then reads the entity's `features` attribute, a list of GeoJSON Features that another integration writes, and makes no network request for it. It draws again when the entity changes (its `last_updated`), and not on other Home Assistant updates. The list may hold at most 1000 entries and take at most 256 KB (262,144 characters) as JSON. A list over either limit, or a `features` value that is not a list, is refused as a whole: the card keeps drawing the last good data and warns once in the browser console, naming the source. An entry with malformed line coordinates is left out alone, and the other lines still draw. A missing or unavailable entity draws nothing. Keep the list small, such as a few tracks an integration computes itself: Home Assistant sends an entity's attributes to every connected browser on each change, and its recorder does not store attributes larger than 16 KB and logs a warning each time it skips them. Large geometry belongs behind a `url`. `refresh_minutes` does not apply to an entity source.
 
 ### Source fields
 
@@ -33,7 +35,8 @@ The browser requests the URL directly, so the server must allow cross-origin req
 | `id` | yes | Stable, card-local source identifier. It is used for layer-toggle state. |
 | `name` | yes | Human-readable layer-toggle label. |
 | `icon` | no | Material Design Icon name for the source button, e.g. `mdi:bike`. Defaults to `mdi:vector-line`. |
-| `url` | yes | URL that answers with a GeoJSON FeatureCollection. |
+| `url` | one of `url` / `entity` | URL that answers with a GeoJSON FeatureCollection. |
+| `entity` | one of `url` / `entity` | Entity whose `features` attribute is a list of GeoJSON Features. No network request. A source that sets both, or neither, stays off. |
 | `enabled` | yes | Must be `true` to permit fetching and rendering. |
 | `color` | no | Fixed CSS stroke colour when no property mapping applies. Defaults to Leaflet blue. |
 | `color_property` | no | GeoJSON feature property used to choose a colour. |
@@ -42,7 +45,7 @@ The browser requests the URL directly, so the server must allow cross-origin req
 | `popup_fields` | no | Ordered feature-property names to show after a tap/click. No fields means no popup. Values are HTML-escaped. A popup remains open across a refresh only when its GeoJSON feature has a stable `feature.id`. |
 | `date_properties` | no | Subset of `popup_fields` whose epoch-millisecond numeric values are formatted using the Home Assistant locale. |
 | `attribution` | no | Plain-text source credit shown in each configured popup; it is HTML-escaped. |
-| `refresh_minutes` | no | Positive interval between refresh attempts. Omit it to fetch once for a layer lifetime. A failed refresh retains the last successful linework. |
+| `refresh_minutes` | no | URL sources only. Positive interval between refresh attempts. Omit it to fetch once for a layer lifetime. A failed refresh retains the last successful linework. |
 | `bounds` | no | `[west, south, east, north]` WGS84 extent. Outside it, the layer is hidden and it neither fetches nor refreshes. |
 | `min_zoom` | no | Minimum Leaflet map zoom at which the layer may render or fetch. |
 
