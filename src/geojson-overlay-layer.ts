@@ -186,6 +186,14 @@ function formatPopupValue(
   return String(value);
 }
 
+function isSameOriginUrl(url: string): boolean {
+  try {
+    return new URL(url, window.location.href).origin === window.location.origin;
+  } catch {
+    return false;
+  }
+}
+
 /**
  * Fetches and displays the linework from one external GeoJSON FeatureCollection.
  * The card owns its lifecycle; this class is intentionally unaware of card config
@@ -349,7 +357,10 @@ export class GeoJsonOverlayLayer {
     this._request = (async () => {
       try {
         const data = await withTimeout(DATA_TIMEOUT_MS, ctrl.signal, async (signal) => {
-          const response = await fetch(source.url ?? '', { cache: 'no-cache', signal });
+          const request: RequestInit = { cache: 'no-cache', signal };
+          const response = this._hass && isSameOriginUrl(source.url ?? '')
+            ? await this._hass.fetchWithAuth(source.url ?? '', request)
+            : await fetch(source.url ?? '', request);
           if (!response.ok) throw new Error(`GeoJSON overlay fetch ${response.status}`);
           return response.json() as Promise<GeoJSON.FeatureCollection>;
         });

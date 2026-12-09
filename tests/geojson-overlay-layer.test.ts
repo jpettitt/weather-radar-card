@@ -283,6 +283,26 @@ describe('GeoJsonOverlayLayer', () => {
     map.remove();
   });
 
+  it('uses Home Assistant authentication for same-origin URL sources', async () => {
+    const map = makeMap();
+    const fetchWithAuth = vi.fn().mockResolvedValue(new Response(JSON.stringify(TRAILS), { status: 200 }));
+    const browserFetch = vi.fn();
+    vi.stubGlobal('fetch', browserFetch);
+    const layer = new GeoJsonOverlayLayer(
+      map,
+      () => ({ id: 'protected', name: 'Protected', url: '/api/storm-tracks', enabled: true }),
+      undefined,
+      { fetchWithAuth } as unknown as HomeAssistant,
+    );
+
+    await layer.start();
+
+    expect(fetchWithAuth).toHaveBeenCalledWith('/api/storm-tracks', expect.objectContaining({ cache: 'no-cache' }));
+    expect(browserFetch).not.toHaveBeenCalled();
+    layer.clear();
+    map.remove();
+  });
+
   it('rejects an oversized URL response and keeps the last successful linework', async () => {
     vi.useFakeTimers();
     const map = makeMap();
