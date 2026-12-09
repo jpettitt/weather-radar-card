@@ -75,6 +75,16 @@ describe('GeoJsonOverlayLayer', () => {
     expect(popup).toContain('Source: Ridge to Rivers');
   });
 
+  it('formats ISO 8601 strings named in date_properties', () => {
+    const popup = buildPopupHtml({ updated: '2026-12-08T06:37:16Z' }, {
+      id: 'cap', name: 'CAP', url: 'https://example.invalid/cap.geojson',
+      popup_fields: ['updated'], date_properties: ['updated'],
+    });
+
+    expect(popup).toContain('2026');
+    expect(popup).not.toContain('T06:37:16Z');
+  });
+
   it('keeps overlays off until the dashboard explicitly enables them', () => {
     expect(enabledGeoJsonSources([
       { id: 'off', name: 'Off', url: 'https://example.invalid/off.geojson' },
@@ -243,6 +253,35 @@ describe('GeoJsonOverlayLayer', () => {
     const mapLayers: L.Layer[] = [];
     map.eachLayer((parent) => mapLayers.push(parent));
     expect(mapLayers.some((parent) => parent instanceof L.GeoJSON)).toBe(true);
+    layer.clear();
+    map.remove();
+  });
+
+  it('rejects an oversized URL response and keeps the last successful linework', async () => {
+    vi.useFakeTimers();
+    const map = makeMap();
+    const oversized: GeoJSON.FeatureCollection = {
+      type: 'FeatureCollection',
+      features: Array.from({ length: 1001 }, (_, id) => ({ ...TRAILS.features[0], id })),
+    };
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(new Response(JSON.stringify(TRAILS), { status: 200 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify(oversized), { status: 200 }));
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    vi.stubGlobal('fetch', fetchMock);
+    const layer = new GeoJsonOverlayLayer(map, () => ({
+      id: 'limited', name: 'Limited', url: 'https://example.invalid/limited.geojson', refresh_minutes: 1,
+    }));
+
+    await layer.start();
+    await vi.advanceTimersByTimeAsync(60_000);
+
+    expect(warn).toHaveBeenCalledWith(expect.stringContaining('fetch failed'), expect.any(Error));
+    expect((warn.mock.calls[0][1] as Error).message).toContain('more than the limit');
+    const parents: L.Layer[] = [];
+    map.eachLayer((parent) => parents.push(parent));
+    expect(parents.filter((parent) => parent instanceof L.GeoJSON).flatMap((parent) => parent.getLayers())).toHaveLength(1);
+    warn.mockRestore();
     layer.clear();
     map.remove();
   });

@@ -31,6 +31,8 @@ export interface GeoJsonOverlaySource {
 const DEFAULT_COLOR = '#3388ff';
 const LINE_WEIGHT = 3;
 const MIN_REFRESH_MS = 60_000;
+/** Maximum features accepted from one URL response; larger data stays behind a purpose-built API. */
+export const MAX_URL_FEATURES = 1000;
 const cachedLineFeatures = new Map<string, GeoJSON.Feature[]>();
 
 /** Test-only escape hatch for the process-wide source cache. */
@@ -87,13 +89,17 @@ function fieldLabel(field: string): string {
   return field.replace(/([a-z])([A-Z])/g, '$1 $2');
 }
 
+function isIsoDateString(value: unknown): value is string {
+  return typeof value === 'string' && /^\d{4}-\d{2}-\d{2}T/.test(value);
+}
+
 function formatPopupValue(
   value: unknown,
   field: string,
   source: GeoJsonOverlaySource,
   locale: FrontendLocaleData | undefined,
 ): string {
-  if (source.date_properties?.includes(field) && typeof value === 'number') {
+  if (source.date_properties?.includes(field) && (typeof value === 'number' || isIsoDateString(value))) {
     const date = new Date(value);
     if (!Number.isNaN(date.getTime())) return locale ? formatDate(date, locale) : date.toLocaleDateString();
   }
@@ -212,7 +218,11 @@ export class GeoJsonOverlayLayer {
           return response.json() as Promise<GeoJSON.FeatureCollection>;
         });
         if (ctrl.signal.aborted || generation !== this._generation) return;
-        const features = (data?.features ?? []).filter(isLineFeature);
+        const responseFeatures = data?.features ?? [];
+        if (responseFeatures.length > MAX_URL_FEATURES) {
+          throw new Error(`GeoJSON overlay response has ${responseFeatures.length} features, more than the limit of ${MAX_URL_FEATURES}`);
+        }
+        const features = responseFeatures.filter(isLineFeature);
         cachedLineFeatures.set(source.url, features);
         this._render(features, source);
       } catch (err) {
