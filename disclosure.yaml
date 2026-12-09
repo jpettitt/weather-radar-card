@@ -202,6 +202,19 @@ connections:
     on_by_default: false
     sends: [ip_address, map_area, ha_address, credentials]
     note: The address in custom_tile_url sets http or https. A credential goes only when you put a key in that address.
+  - destination_set_by: setting
+    setting: geojson_overlays[].url
+    source: browser
+    purpose: GeoJSON overlay data configured by the dashboard author.
+    run_by: user
+    network: either
+    encrypted: setting
+    encryption_setting: geojson_overlays[].url
+    when: setting
+    condition: "An enabled GeoJSON overlay with a url source, while it is visible and relevant to the map bounds and zoom"
+    on_by_default: false
+    sends: [ip_address, ha_address]
+    note: A same-origin URL uses Home Assistant's authenticated browser transport. The card does not send Home Assistant credentials to a cross-origin URL.
 
 links:
   - host: rainviewer.com
