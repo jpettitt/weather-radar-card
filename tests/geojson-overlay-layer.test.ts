@@ -290,14 +290,17 @@ describe('GeoJsonOverlayLayer', () => {
     vi.stubGlobal('fetch', browserFetch);
     const layer = new GeoJsonOverlayLayer(
       map,
-      () => ({ id: 'protected', name: 'Protected', url: '/api/storm-tracks', enabled: true }),
+      () => ({ id: 'protected', name: 'Protected', url: 'https://ha.example/api/storm-tracks', enabled: true }),
       undefined,
-      { fetchWithAuth } as unknown as HomeAssistant,
+      { fetchWithAuth, auth: { data: { hassUrl: 'https://ha.example' } } } as unknown as HomeAssistant,
     );
 
     await layer.start();
 
-    expect(fetchWithAuth).toHaveBeenCalledWith('/api/storm-tracks', expect.objectContaining({ cache: 'no-cache' }));
+    expect(fetchWithAuth).toHaveBeenCalledWith(
+      'https://ha.example/api/storm-tracks',
+      expect.objectContaining({ cache: 'no-cache', redirect: 'error' }),
+    );
     expect(browserFetch).not.toHaveBeenCalled();
     layer.clear();
     map.remove();

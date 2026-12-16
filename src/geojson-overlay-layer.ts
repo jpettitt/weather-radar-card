@@ -186,9 +186,10 @@ function formatPopupValue(
   return String(value);
 }
 
-function isSameOriginUrl(url: string): boolean {
+function isSameOriginUrl(url: string, hass: HomeAssistant): boolean {
   try {
-    return new URL(url, window.location.href).origin === window.location.origin;
+    const hassUrl = hass.auth.data.hassUrl;
+    return new URL(url, hassUrl).origin === new URL(hassUrl).origin;
   } catch {
     return false;
   }
@@ -357,8 +358,8 @@ export class GeoJsonOverlayLayer {
     this._request = (async () => {
       try {
         const data = await withTimeout(DATA_TIMEOUT_MS, ctrl.signal, async (signal) => {
-          const request: RequestInit = { cache: 'no-cache', signal };
-          const response = this._hass && isSameOriginUrl(source.url ?? '')
+          const request: RequestInit = { cache: 'no-cache', redirect: 'error', signal };
+          const response = this._hass && isSameOriginUrl(source.url ?? '', this._hass)
             ? await this._hass.fetchWithAuth(source.url ?? '', request)
             : await fetch(source.url ?? '', request);
           if (!response.ok) throw new Error(`GeoJSON overlay fetch ${response.status}`);
