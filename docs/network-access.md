@@ -21,6 +21,7 @@ The card runs in your browser. This page lists each server outside Home Assistan
 | `server.arcgisonline.com` | Esri map tiles | `map_style: Satellite`, `Grey` or `GreyDark` |
 | `a`–`c.tile.openstreetmap.org` | OpenStreetMap tiles | `map_style: OSM`. `MapTiles` and `MapTilesVector` when Home Assistant has no `map_tiles` integration (before 2026.10). `Custom` without a usable `custom_tile_url` |
 | The host in `custom_tile_url` | Your own map tiles | `map_style: Custom` |
+| The host in each `geojson_overlays[].url` | Your configured external GeoJSON data | An enabled GeoJSON overlay; only when the source is visible and relevant to the map bounds / zoom. Same-origin URLs use Home Assistant authentication; external URLs receive no Home Assistant credentials. |
 
 `map_style: Auto` (also when `map_style` is not set) uses one of these maps or Home Assistant's own. [Map Style](configuration.md#map-style) tells which one it uses.
 

@@ -39,6 +39,17 @@ describe('card built in a hidden tab', () => {
     expect(el._earthquakeLayer._pausedAt).not.toBeNull();
   });
 
+  it('pauses a GeoJSON layer added after the card is already hidden', async () => {
+    const el = await mountCard({}, cardHass());
+    await tick(5);
+    el._config.geojson_overlays = [
+      { id: 'trails', name: 'Trails', url: 'https://example.invalid/trails.geojson', enabled: true },
+    ];
+    el._applyGeoJsonOverlays();
+
+    expect(el._geoJsonLayers.get('trails')._paused).toBe(true);
+  });
+
   it('resumes when the tab is shown', async () => {
     const el = await mountCard({ show_alerts: true }, cardHass());
     await tick(5);
