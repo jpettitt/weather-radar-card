@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [4.1.0] - 2026-12-18
+
+> **4.1 release.** 4.1.0-beta1 with the documentation below. 4.1.0 adds an earthquake overlay, fixes lightning after a pan across the 180° line, and has all of the changes in 4.0.1-beta1. There was no 4.0.1 stable release. The sections from 4.0.1-beta1 to here list all changes from 4.0.0.
+
+### Documentation
+
+- **`disclosure.yaml`.** A file at the root of the repository lists the servers the card contacts, the credentials it uses and the sites it links to, in the format of the [disclosure.yaml spec](https://ha-barkley.github.io/disclosure/) (version 1). Review tools can read it. A test fails when a host in the code is not in the file.
+- **Network access: the `Origin` header.** [docs/network-access.md](docs/network-access.md) said that only tile requests send the address of your Home Assistant. Each request to an outside server sends it, as the `Origin` header.
+- **The beta notes for the earthquake overlay are removed.**
+
 ## [4.1.0-beta1] - 2026-11-25
 
 > **Beta 1 of 4.1.0.** 4.0.1-beta1 with an earthquake overlay and a fix for lightning after a pan across the 180° line. 4.0.0 is the current stable release.

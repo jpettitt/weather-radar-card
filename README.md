@@ -11,7 +11,7 @@ A Home Assistant rain radar card using tiled radar imagery from RainViewer, NOAA
 
 ## Description
 
-This card displays animated weather radar loops within Home Assistant. It supports multiple radar data sources and map styles, including Home Assistant's own vector map with place names drawn above the radar, and can be zoomed and panned seamlessly. Markers, view presets, hazard overlays (US wildfires, NWS watches & warnings, worldwide earthquakes ([beta](https://github.com/jpettitt/weather-radar-card/blob/main/docs/overlays.md#earthquakes))) with per-user layer toggles, real-time lightning, a forecast nowcast (DWD), opt-in [motion-compensated playback](https://github.com/jpettitt/weather-radar-card/blob/main/docs/configuration.md#motion-compensation) (rain drifts between frames instead of teleporting), adjustable playback speed with optional per-user persistence, full sections-grid resize support, and 11 languages.
+This card displays animated weather radar loops within Home Assistant. It supports multiple radar data sources and map styles, including Home Assistant's own vector map with place names drawn above the radar, and can be zoomed and panned seamlessly. Markers, view presets, hazard overlays (US wildfires, NWS watches & warnings, worldwide earthquakes) with per-user layer toggles, real-time lightning, a forecast nowcast (DWD), opt-in [motion-compensated playback](https://github.com/jpettitt/weather-radar-card/blob/main/docs/configuration.md#motion-compensation) (rain drifts between frames instead of teleporting), adjustable playback speed with optional per-user persistence, full sections-grid resize support, and 11 languages.
 
 ![Weather Radar card](weather-radar-card.gif)
 
@@ -20,6 +20,13 @@ This card displays animated weather radar loops within Home Assistant. It suppor
 Full-screen capture with every feature enabled — radar with motion compensation, lightning, wind streamlines, hazard overlays, playback controls:
 
 [![Watch the demo on YouTube](https://img.youtube.com/vi/xfbZRElOi0o/maxresdefault.jpg)](https://youtu.be/xfbZRElOi0o)
+
+## What's new in 4.1
+
+- **[Earthquake overlay](https://github.com/jpettitt/weather-radar-card/blob/main/docs/overlays.md#earthquakes)** — `show_earthquakes` shows recent earthquakes worldwide from the USGS real-time feeds, in the style of the USGS map. It has a layer toggle and a section in the editor.
+- **Lightning after a pan across the 180° line** — the card now draws the strikes in the view.
+- **[Network access](https://github.com/jpettitt/weather-radar-card/blob/main/docs/network-access.md)** — lists each server outside Home Assistant that the card contacts, why, and when. [`disclosure.yaml`](https://github.com/jpettitt/weather-radar-card/blob/main/disclosure.yaml) gives the same data for review tools.
+- **Install with the Marketplace** — the steps for Home Assistant 2026.11's Marketplace and for HACS are in [Install](#install).
 
 ## What's new in 4.0
 
