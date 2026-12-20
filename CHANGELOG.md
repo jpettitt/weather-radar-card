@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [4.1.1] - 2026-12-20
+
+> **Patch release.** 4.1.0 with the fix below.
+
 ### Fixed
 
 - **The card did not load when an other script on the page declared `L`** ([#350](https://github.com/jpettitt/weather-radar-card/issues/350)). A classic script with a top-level `let L`, `const L` or `class L` hides `window.L` from all scripts that load after it. The card's marker clustering code (Leaflet.markercluster) finds Leaflet by that name, so the card stopped with *Cannot read properties of undefined (reading 'extend')*. The build now connects that code to the card's own Leaflet. This also prevents errors when an other script replaces `window.L` after the card loads.
