@@ -43,6 +43,19 @@ const buildStampPlugin = () => {
   };
 };
 
+// leaflet.markercluster reads Leaflet from a free `L`, at load and in every
+// method. A classic script's top-level `let`/`const`/`class L` shadows
+// window.L for every script on the page, so the card failed to load (#350).
+// Binds that `L` to the card's own Leaflet. Runs before commonjs(), which
+// turns the require into the same module the card imports.
+export const bindLeafletGlobalPlugin = () => ({
+  name: 'bind-leaflet-global',
+  transform(code, id) {
+    if (!/[\\/]node_modules[\\/]leaflet\.markercluster[\\/]/.test(id) || !id.endsWith('.js')) return null;
+    return { code: `var L = require('leaflet');\n${code}`, map: null };
+  },
+});
+
 // Regenerate dist/<bundle>.gz alongside each emitted .js. HA's frontend
 // will serve gzip when the .gz exists next to the .js — without this
 // every `npm run build` leaves a stale .gz behind, and a Docker-loaded
@@ -146,6 +159,7 @@ const makePlugins = (notices = [], withServer = false) => [
   // Import *.css files as raw strings (for unsafeCSS() in LitElement)
   string({ include: ['**/*.css'] }),
   nodeResolve(),
+  bindLeafletGlobalPlugin(),
   commonjs(),
   typescript(),
   json(),
